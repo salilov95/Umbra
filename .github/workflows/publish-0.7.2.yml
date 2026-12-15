@@ -1,0 +1,38 @@
+name: Publish Umbra 0.7.2
+on:
+  push:
+    branches: [release/0.7.2]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify the tested Windows build and publish its three assets
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/artifacts/16883114877/zip > windows.zip
+          echo "dac4f929cc29821f05306047db8feb2a58f2c96b4918498f4e2ddf16a9e76290  windows.zip" | sha256sum -c -
+          unzip windows.zip
+          sed 's/\r$//' SHA256SUMS.txt | sha256sum -c -
+          cat > notes.md <<'NOTES'
+          ## Umbra 0.7.2 для Windows x64
+
+          Для установки скачайте **Umbra-Setup-0.7.2.exe**. Установщик включает Xray-core и sing-box.
+
+          - Обновлённый интерфейс с отдельными вкладками настроек, поиском и меню действий.
+          - Нажмите на название подписки или группы «Добавлены вручную», чтобы свернуть её. Поиск временно раскрывает группы.
+          - Скрывайте подписки и отдельные серверы без удаления. Чтобы вернуть запись, нажмите «Скрытые» и выберите «Вернуть».
+          - Выбор сохраняется после перезапуска. При обновлении подписки состояние серверов сохраняется для неизменившихся ссылок.
+
+          Скрытие влияет только на отображение. Активное соединение, проверки и автоматический выбор продолжают работать.
+
+          Для экспериментального TUN используйте полную установку и запуск от администратора. Файлы не подписаны. Контрольные суммы в SHA256SUMS.txt.
+
+          [Изменения с 0.7.0](https://github.com/salilov95/Umbra/compare/v0.7.0...v0.7.2)
+          NOTES
+          gh release create v0.7.2 --target e5dbd6f54b8f475bd32ddd9ebc1f1ece7c25e832 --title "Umbra 0.7.2" --notes-file notes.md --latest Umbra.exe Umbra-Setup-0.7.2.exe SHA256SUMS.txt
