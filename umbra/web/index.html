@@ -16,10 +16,10 @@
     <h1 class="brand">Umbra <span class="ver" id="ver"></span></h1>
     <div class="top-actions">
       <button id="btn-update" class="btn update hidden" title="Открыть страницу загрузки новой версии"></button>
-      <button id="btn-site" class="btn quiet" title="Узнать, открывается ли сайт напрямую и через сервер">Проверить сайт</button>
-      <button id="btn-help" class="btn quiet">Как пользоваться</button>
-      <button id="btn-settings" class="btn quiet">Настройки</button>
-      <button id="btn-quit" class="btn quiet">Выйти</button>
+      <button id="btn-site" class="btn quiet" title="Узнать, открывается ли сайт напрямую и через сервер"><svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18"/></svg>Проверить сайт</button>
+      <button id="btn-help" class="btn quiet"><svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3l-1 1v1m0 3h.01"/></svg>Помощь</button>
+      <button id="btn-settings" class="btn quiet"><svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"/></svg>Настройки</button>
+      <button id="btn-quit" class="btn quiet"><svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>Выйти</button>
     </div>
   </header>
 
@@ -27,16 +27,19 @@
 
     <!-- ============ servers ============ -->
     <section class="pane servers" aria-label="Серверы">
+      <div class="server-head"><h2>Серверы <span id="count"></span></h2>
+        <button id="btn-ping" class="btn" title="Измерить время отклика всех серверов"><svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Проверить все</button>
+        <button id="btn-best" class="btn" title="Проверить все и выбрать сервер с самым быстрым откликом"><svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></svg>Быстрый выбор</button>
+        <button id="btn-add" class="btn primary"><svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M5 12h14M12 5v14"/></svg>Добавить</button>
+      </div>
       <div class="toolbar">
-        <input id="search" class="search" type="search" placeholder="Поиск по имени или адресу" autocomplete="off" spellcheck="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6"/></svg>
+        <input id="search" aria-label="Поиск серверов" class="search" type="search" placeholder="Поиск по имени или адресу" autocomplete="off" spellcheck="false">
         <select id="sort" class="select" title="Порядок серверов">
           <option value="order">Как в подписке</option>
           <option value="ping">Сначала быстрые</option>
           <option value="name">По имени</option>
         </select>
-        <button id="btn-ping" class="btn" title="Измерить время отклика всех серверов">Проверить</button>
-        <button id="btn-best" class="btn" title="Проверить все и выбрать сервер с самым быстрым откликом">Самый быстрый</button>
-        <button id="btn-add" class="btn primary">Добавить</button>
       </div>
 
       <div id="list" class="list"></div>
@@ -56,6 +59,18 @@
     <!-- ============ route / control ============ -->
     <section class="pane route" aria-label="Соединение">
 
+      <div class="hero">
+        <svg class="horizon" viewBox="0 0 440 100" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+          <circle cx="345" cy="49" r="32" fill="currentColor" opacity=".8"/>
+          <path fill="currentColor" opacity=".35" d="M0 94 102 73 123 75 182 54 220 65 270 42 310 51 325 47 370 65 440 38V100H0Z"/>
+          <path fill="var(--slate)" d="M0 85 105 82 182 59 241 76 274 64 302 68 351 49 372 56 410 35 440 41V100H0Z"/>
+          <path fill="currentColor" opacity=".23" d="M0 98 105 82 182 59 241 76 274 64 302 68 351 49 372 56 410 35 440 41V100H0Z"/>
+          <path fill="var(--slate)" d="M0 100 130 87 198 88 251 78 287 85 347 67 365 71 421 52 440 58V100Z"/>
+          <path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M248 22h.1M288 12h.1M310 33h.1M395 18h.1M413 27h.1"/>
+        </svg>
+        <p id="status" class="status" aria-live="polite"></p>
+        <button id="btn-connect" class="connect">Подключить</button>
+      </div>
       <svg id="route" class="diagram off bypass" viewBox="0 0 400 166" role="img" aria-label="Схема маршрута трафика">
         <!-- direct branch -->
         <path class="link direct" d="M40 90 C40 148, 360 148, 360 90"/>
@@ -81,9 +96,6 @@
         <text class="t-flow direct mid" id="rt-direct" x="200" y="156"></text>
       </svg>
 
-      <button id="btn-connect" class="connect">Подключить</button>
-      <p id="status" class="status" aria-live="polite"></p>
-
       <div class="speed">
         <div class="speed-nums">
           <div><span class="arrow">↓</span><b id="sp-down">0</b><small id="sp-down-u">КБ/с</small></div>
@@ -98,7 +110,7 @@
       </div>
 
       <div class="field">
-        <div class="field-title">Что отправлять через сервер</div>
+        <div class="field-title">Маршрутизация</div>
         <div class="seg" id="seg-mode" role="radiogroup">
           <button data-mode="bypass_ru" role="radio">Кроме российских сайтов</button>
           <button data-mode="global" role="radio">Весь трафик</button>
@@ -108,11 +120,11 @@
 
       <div class="field">
         <div class="row-between">
-          <div class="field-title">Направлять программы Windows через клиент</div>
-          <label class="switch"><input type="checkbox" id="sw-sys"><span></span></label>
+          <div class="field-title">Системный прокси Windows</div>
+          <label class="switch"><input type="checkbox" id="sw-sys" aria-label="Системный прокси Windows"><span></span></label>
         </div>
         <p class="hint" id="sys-hint"></p>
-        <p class="hint manual">Вручную, например для Telegram:
+        <p class="hint manual">Вручную
           <button class="copy" id="cp-socks" title="Скопировать адрес"></button>
           <button class="copy" id="cp-http" title="Скопировать адрес"></button></p>
       </div>
@@ -197,10 +209,10 @@
 
 <dialog id="dlg-help">
   <form method="dialog" class="dlg">
-    <h2>Как пользоваться</h2>
+    <h2>Помощь</h2>
     <ol class="steps">
       <li><b>Добавь серверы.</b> Скопируй ссылку <code>vless://</code> или адрес подписки и нажми <kbd>Ctrl</kbd>+<kbd>V</kbd> прямо в окне.</li>
-      <li><b>Выбери сервер.</b> «Проверить» измерит время запроса через каждый сервер. Щелчок выбирает сервер, двойной щелчок сразу подключает.</li>
+      <li><b>Выбери сервер.</b> «Проверить все» измерит время запроса через каждый сервер. Щелчок выбирает сервер, двойной щелчок сразу подключает.</li>
       <li><b>Нажми «Подключить».</b> Если Xray отсутствует, Umbra скачает его при первом подключении.</li>
       <li><b>Посмотри на схему.</b> Под «Интернет» появится адрес, под которым тебя видят сайты. Бирюзовая линия показывает трафик через сервер, янтарная показывает трафик напрямую.</li>
     </ol>
@@ -213,6 +225,7 @@
 <dialog id="dlg-settings">
   <form method="dialog" class="dlg wide">
     <h2>Настройки</h2>
+    <nav id="preferences" aria-label="Разделы настроек"></nav>
     <div class="settings">
 
       <fieldset><legend>Оформление</legend>

@@ -171,7 +171,7 @@
     const unprotected = s.security === 'none' && (s.protocol === 'vless' || s.protocol === 'trojan');
     const label = (s.protocol !== 'vless' ? s.protocol + ' ' : '')
       + (s.protocol === 'shadowsocks' ? '' : s.security + ' / ' + s.network);
-    const proto = el('span', 'r-proto' + (unprotected ? ' plain' : ''), s.error ? '' : label.trim());
+    const proto = el('span', 'r-proto' + (unprotected ? ' plain' : ''), s.error ? '' : label.trim().toUpperCase());
     if (unprotected) proto.title = 'Без шифрования: трафик до сервера виден провайдеру';
     row.append(proto);
 
@@ -210,7 +210,22 @@
       armedId = null;
       act(() => api('delete', { id: s.id }).then(refreshNow));
     });
-    row.append(actions);
+    const more = el('button', 'more', '•••');
+    more.title = 'Действия с сервером';
+    more.setAttribute('aria-label', 'Действия с сервером ' + s.name);
+    more.addEventListener('click', e => {
+      e.stopPropagation();
+      row.classList.add('expanded');
+      actions.querySelector('button').focus();
+    });
+    more.addEventListener('dblclick', e => e.stopPropagation());
+    actions.addEventListener('keydown', e => {
+      if (e.key === 'Escape') row.focus();
+    });
+    row.addEventListener('focusout', e => {
+      if (!actions.contains(e.relatedTarget)) row.classList.remove('expanded');
+    });
+    row.append(more, actions);
     return row;
   }
 
@@ -222,6 +237,7 @@
     if (sig === listSig) return;
     listSig = sig;
 
+    $('count').textContent = S.servers.length;
     const list = $('list');
     const keepScroll = list.scrollTop;
     list.replaceChildren();
@@ -330,10 +346,19 @@
     if (sick) serverSub = 'не отвечает';
     $('rt-server-sub').textContent = serverSub;
 
-    $('rt-pc').textContent = on ? (S.settings.tun ? 'TUN' : S.settings.sysproxy ? 'системный прокси' : 'только вручную') : '';
+    $('rt-pc').textContent = on ? (S.settings.tun ? 'TUN' : S.settings.sysproxy ? 'прокси Windows' : 'только вручную') : '';
     $('rt-net').textContent = on
       ? (S.exit ? cut(S.exit.ip, 18) + ' ' + S.exit.loc : 'узнаю адрес…')
       : 'твой адрес';
+    for (const id of ['rt-server', 'rt-server-sub', 'rt-net', 'rt-pc']) {
+      const node = $(id);
+      const full = node.textContent;
+      const limit = id.startsWith('rt-server') ? 140 : 111;
+      while (node.textContent.length > 2 && node.getComputedTextLength() > limit) {
+        node.textContent = node.textContent.slice(0, -2) + '…';
+      }
+      node.setAttribute('aria-label', full);
+    }
     $('rt-tunnel-vol').textContent = on ? fmtBytes(S.traffic.proxy_total) : '';
     $('rt-direct').textContent = !on ? (busy ? '' : 'сейчас весь трафик идёт напрямую')
       : S.mode === 'global' ? 'напрямую только локальная сеть'
@@ -395,7 +420,10 @@
 
     const line = (idx) => { g.beginPath(); history.forEach((p, i) => (i ? g.lineTo(x(i), y(p[idx])) : g.moveTo(x(i), y(p[idx])))); };
     line(0); g.lineTo(x(history.length - 1), h - 3); g.lineTo(x(0), h - 3); g.closePath();
-    g.fillStyle = teal + '2e'; g.fill();
+    const fade = g.createLinearGradient(0, 0, 0, h);
+    fade.addColorStop(0, teal + '60');
+    fade.addColorStop(1, teal + '05');
+    g.fillStyle = fade; g.fill();
     line(0); g.strokeStyle = teal; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke();
     line(1); g.strokeStyle = fog; g.lineWidth = 2; g.stroke();
   }
@@ -430,13 +458,15 @@
     $('st-install').disabled = inst.running || S.connected;
     $('st-install').textContent = inst.running ? 'Скачиваю… ' + inst.pct + '%' : S.core.installed ? 'Обновить ядро' : 'Скачать ядро';
     $('st-dir').textContent = S.data_dir;
-    $('btn-best').disabled = $('btn-ping').dataset.busy === '1' || S.servers.length < 2;
+    const testing = [$('btn-ping'), $('btn-best')].some(btn => btn.dataset.busy === '1');
+    $('btn-ping').disabled = testing || !S.servers.length;
+    $('btn-best').disabled = testing || S.servers.length < 2;
     const up = $('btn-update');
     up.classList.toggle('hidden', !S.update);
     if (S.update) up.textContent = 'Доступна версия ' + S.update.version;
   }
 
-  function render() { renderServers(); renderRoute(); renderControls(); }
+  function render() { renderServers(); renderControls(); renderRoute(); }
 
   // ---------- journal ----------
   function appendLogs(lines) {
@@ -538,10 +568,10 @@
   $('cp-http').addEventListener('click', () => copyText('127.0.0.1:' + S.settings.http_port, 'Адрес HTTP скопирован'));
 
   async function busyButton(btn, label, fn) {
-    const old = btn.textContent;
+    const old = [...btn.childNodes];
     btn.disabled = true; btn.dataset.busy = '1'; btn.textContent = label;
     try { return await fn(); }
-    finally { btn.disabled = false; btn.dataset.busy = ''; btn.textContent = old; await refreshNow().catch(() => {}); }
+    finally { btn.disabled = false; btn.dataset.busy = ''; btn.replaceChildren(...old); await refreshNow().catch(() => {}); }
   }
 
   $('btn-ping').addEventListener('click', () => act(() => busyButton($('btn-ping'), 'Проверяю…', async () => {
@@ -690,6 +720,20 @@
   $('help-close').addEventListener('click', () => $('dlg-help').close());
 
   // ---------- settings ----------
+  const panels = [...document.querySelectorAll('.settings > fieldset')];
+  const sections = {'Общие': [0, 1, 2], 'Приложения': [3], 'Маршруты': [4], 'Сеть': [5], 'Ядро и данные': [6]};
+  for (const [label, indices] of Object.entries(sections)) {
+    const button = el('button', '', label);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      for (const tab of $('preferences').children) tab.setAttribute('aria-pressed', tab === button);
+      panels.forEach((panel, i) => panel.classList.toggle('hidden', !indices.includes(i)));
+      panels[0].parentElement.scrollTop = 0;
+    });
+    $('preferences').append(button);
+  }
+  $('preferences').firstChild.click();
+
   const dlgSet = $('dlg-settings');
   $('btn-settings').addEventListener('click', () => {
     if (!S) return;

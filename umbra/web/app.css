@@ -370,3 +370,110 @@ dialog:has(.qr) { width: min(420px, calc(100vw - 32px)); }
   .toast { animation: none; }
   * { transition: none !important; }
 }
+
+/* Workspace */
+:root {
+  --ink:#0c1018; --page:#0c1018; --well:#101620; --slate:#161d29; --slate-2:#202a39;
+  --ridge:#293445; --ridge-2:#405065; --paper:#f0f5fc; --fog:#afbdd0; --fog-2:#93a3ba;
+  --shadow:0 6px 20px #0001; --tunnel:#51dfc0;
+}
+:root[data-theme="light"] {
+  --page:#f1f4f8; --well:#f5f7fa; --fog-2:#607086; --tunnel:#007968;
+  --shadow:0 3px 12px #20365408; --direct:#985900;
+}
+#app { padding:0 22px 14px; gap:16px; max-width:1640px; margin:auto }
+.top { align-items:center; padding-top:14px }
+.brand { display:flex; align-items:center; font-size:23px; font-weight:700; letter-spacing:-.7px }
+.brand::before { content:""; width:28px; height:28px; border-radius:50%; margin-right:11px; background:radial-gradient(circle at 68% 32%,transparent 46%,var(--tunnel) 48%); border:2px solid var(--tunnel) }
+.ver,#count { background:var(--slate-2); border-radius:7px; color:var(--fog); font:500 12px var(--ui); padding:3px 8px; letter-spacing:0 }
+.icon { fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; width:17px; height:17px; flex:none }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; font-weight:500; border-radius:9px }
+.btn.quiet { padding-inline:10px }
+.btn.primary:hover:not(:disabled) { background:var(--tunnel); border-color:var(--tunnel) }
+.layout { gap:16px; grid-template-columns:minmax(0,1fr) clamp(405px,37vw,476px) }
+.pane { border-radius:18px }
+.servers { container-type:inline-size }
+.server-head,.toolbar { display:flex; align-items:center; gap:8px; padding:18px 18px 0; flex-wrap:wrap }
+.server-head h2 { font-size:21px; font-weight:600; display:flex; align-items:center; gap:9px; margin-right:auto }
+.server-head .btn { font-size:13px; padding:8px 11px }
+.toolbar { padding:14px 18px 16px; position:relative }
+.toolbar .icon { position:absolute; left:31px; color:var(--fog-2); pointer-events:none }
+.search,.select { height:38px; border-radius:9px; font-size:13px }
+.search { padding-left:38px }
+.list { padding:0 12px 12px }
+.group-h { padding:16px 8px 9px; flex-wrap:wrap; gap:7px }
+.group-h .g-name { font-size:13px; color:var(--fog) }
+.row { padding:12px; grid-template-columns:38px minmax(0,1fr) auto 78px 30px; gap:11px; border-radius:11px }
+.r-name { font-size:15px; font-weight:600; margin-bottom:3px }
+.cc { font:600 13px var(--ui); border:1px solid var(--ridge); border-radius:10px; padding:9px 0 }
+.r-addr { font:13px var(--ui); color:var(--fog-2) }
+.r-proto { font:500 11px var(--ui); background:var(--well); border-radius:6px; padding:4px 8px }
+.r-ping { font:500 13px var(--ui); font-variant-numeric:tabular-nums }
+.r-ping.good::before,.status::before { content:""; display:inline-block; width:6px; height:6px; margin-right:7px; background:currentColor; border-radius:50%; vertical-align:middle }
+.more { background:none; border:none; padding:6px 2px; color:var(--fog); letter-spacing:1px; border-radius:6px }
+.more:hover { background:var(--ridge) }
+.row:hover .r-actions,.row:focus-within .r-actions {display:none}
+.row.expanded .r-actions,.row .r-actions:focus-within,.row:has(.armed) .r-actions {display:flex; flex-wrap:wrap; max-width:calc(100% - 16px); padding:5px; z-index:2; box-shadow:0 5px 20px #0003}
+.row .r-actions button { padding:6px 9px }
+.hero { position:relative; isolation:isolate; margin:-16px -16px 10px; padding:17px 20px 14px; color:var(--tunnel); background:linear-gradient(95deg,var(--slate),var(--tunnel-dim)) }
+.horizon { position:absolute; inset:0; width:100%; height:100%; z-index:-1; mask-image:linear-gradient(to right,transparent 15%,black 65%) }
+.hero:has(.connect:not(.on)) { color:var(--fog-2); background:var(--well) }
+.status { margin:0 0 9px; text-align:left; font-size:15px; font-weight:600; max-width:65%; font-variant-numeric:tabular-nums }
+.status::before { width:8px; height:8px; margin-right:10px; box-shadow:0 0 0 4px var(--tunnel-dim) }
+.connect { width:auto; padding:9px 26px; font-size:14px; margin:0 }
+.connect.on {background:var(--slate-2); border-color:var(--ridge-2)}
+.route { border-radius:18px; padding:16px }
+.diagram {max-height:151px}
+.speed-nums b {font:600 22px var(--ui); font-variant-numeric:tabular-nums}
+.speedtest {justify-content:space-between}
+.field-title {font-size:15px}
+.hint { color:var(--fog) }
+.journal { border-radius:12px }
+dialog { border-radius:18px; border-color:var(--ridge) }
+dialog::backdrop { background:#060b1599; backdrop-filter:blur(4px) }
+.dlg { padding:24px; gap:18px }
+#preferences {display:flex; flex-wrap:wrap; gap:4px; background:var(--well); padding:4px; border-radius:11px}
+#preferences button {flex:auto; border:none; background:none; padding:8px; font-size:13px; color:var(--fog); border-radius:8px}
+#preferences button[aria-pressed=true] {background:var(--slate-2); color:var(--tunnel); font-weight:600}
+.settings { min-height:min(408px,50vh) }
+.settings fieldset {flex:none}
+.dlg-actions {padding-top:14px; border-top:1px solid var(--ridge)}
+.switch:has(:focus-visible) {outline:2px solid var(--tunnel); outline-offset:3px}
+@container (max-width:570px) {
+  .server-head .btn .icon,.r-proto {display:none}
+  .server-head,.toolbar {padding-inline:10px; gap:5px}
+  .toolbar .icon {left:20px}
+  .server-head .btn {padding:7px}
+  .row {grid-template-columns:34px minmax(0,1fr) 68px 28px; padding:9px 6px; gap:6px}
+}
+@media (max-width:980px) {
+  .layout {grid-template-columns:1fr; flex:none}
+  .top,.top-actions {flex-wrap:wrap; gap:4px}
+  .route {order:-1; overflow:clip}
+  .servers {min-height:320px}
+  body {overflow:auto}
+  #app {height:auto; padding:0 10px 10px}
+}
+@media (max-height:800px) and (min-width:981px) {
+  #app {gap:10px; padding:0 14px 10px}
+  .top {padding-top:7px}
+  .diagram {max-height:132px}
+  .field,.speed {margin-top:8px; padding-top:8px}
+  .hero {padding-block:12px}
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important; transition:none!important}
+}
+
+.servers:has(.empty:not(.hidden)) .list {flex:none}
+.servers:has(#empty:not(.hidden)) :is(.toolbar,#btn-ping,#btn-best) {display:none}
+@media (max-width:980px) {
+  .layout:has(#empty:not(.hidden)) .route {order:1}
+  .horizon {max-width:465px; left:auto}
+  .servers {max-height:75vh}
+}
+@media (max-width:760px) {
+  .top-actions .btn {padding:6px; font-size:13px}
+  .top-actions .icon {display:none}
+  .settings {min-height:0}
+}
