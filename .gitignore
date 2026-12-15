@@ -1,8 +1,26 @@
+# Python и сборка Windows
 __pycache__/
-*.pyc
+*.py[cod]
+.build-venv/
+.venv/
+.pytest_cache/
 build/
 dist/
 *.spec
-.build-venv/
 _backup/
 cleanup_old_names.bat
+
+# Локальная документация и снимки версий
+/PROJECT_CONTEXT.md
+/[0-9]*.[0-9]*.[0-9]*/
+
+# Профили, ключи и диагностика
+/data/
+state.json
+state.json.tmp
+state.json.bad
+ui.url
+app.log*
+.env
+.env.*
+!.env.example
