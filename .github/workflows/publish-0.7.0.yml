@@ -1,0 +1,36 @@
+name: Publish Umbra 0.7.0
+on:
+  push:
+    branches: [release/0.7.0]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify the tested Windows build and publish its three assets
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/artifacts/16878906051/zip > windows.zip
+          echo "41c7feaff1ebb5c656d610d397abab9d41300bd4cf912a4a81f189b8f62bdb36  windows.zip" | sha256sum -c -
+          unzip windows.zip
+          sed 's/\r$//' SHA256SUMS.txt | sha256sum -c -
+          cat > notes.md <<'NOTES'
+          ## Umbra 0.7.0 для Windows x64
+
+          Для установки скачайте **Umbra-Setup-0.7.0.exe**. Установщик содержит Xray-core и sing-box.
+
+          - Экспериментальный режим TUN и правила маршрутизации по именам программ. Для TUN установите полную сборку и запустите Umbra от имени администратора.
+          - Списки серверов и подписки защищены Windows DPAPI. При обновлении они привязываются к профилю Windows. Перед откатом или переносом сохраните ссылки отдельно.
+          - Импорт SOCKS5, HTTP и HTTPS-прокси.
+          - Встроенное окно WebView2 с резервным открытием в браузере.
+
+          Отдельный Umbra.exe работает без установки. Для TUN ему требуется папка tun из полной сборки. Файлы не подписаны. Контрольные суммы приведены в SHA256SUMS.txt.
+
+          [Все изменения с 0.6.0](https://github.com/salilov95/Umbra/compare/v0.6.0...v0.7.0)
+          NOTES
+          gh release create v0.7.0 --target 9a66013c35007560b1e3a75aedf9e35d757d57e8 --title "Umbra 0.7.0" --notes-file notes.md --latest Umbra.exe Umbra-Setup-0.7.0.exe SHA256SUMS.txt
