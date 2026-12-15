@@ -9,6 +9,8 @@ AppId={{8C1B6C0E-6C7B-4B67-9E6A-5D2F0C6E7A11}
 AppName=Umbra
 AppVersion={#AppVersion}
 AppPublisher=Umbra
+VersionInfoVersion={#AppVersion}.0
+ArchitecturesAllowed=x64compatible
 DefaultDirName={localappdata}\Programs\Umbra
 DefaultGroupName=Umbra
 DisableProgramGroupPage=yes
@@ -34,7 +36,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\dist\Umbra.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; The Xray core, if build_exe.bat has put it into dist\core (works offline then).
-Source: "..\dist\core\*"; DestDir: "{app}\core"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\dist\core\xray.exe"; DestDir: "{app}\core"; Flags: ignoreversion
+Source: "..\dist\core\LICENSE"; DestDir: "{app}\core"; Flags: ignoreversion
+Source: "..\dist\core\geoip.dat"; DestDir: "{app}\core"; Flags: ignoreversion
+Source: "..\dist\core\geosite.dat"; DestDir: "{app}\core"; Flags: ignoreversion
+Source: "..\dist\tun\sing-box.exe"; DestDir: "{app}\tun"; Flags: ignoreversion
+Source: "..\dist\tun\LICENSE"; DestDir: "{app}\tun"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Umbra"; Filename: "{app}\Umbra.exe"

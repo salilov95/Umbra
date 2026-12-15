@@ -7,8 +7,11 @@ import urllib.request
 from dataclasses import dataclass, field
 from urllib.parse import unquote, urlsplit
 
+from . import __version__
+
 MAX_BYTES = 2 * 1024 * 1024
-USER_AGENT = "Umbra/0.2"
+
+USER_AGENT = f"Umbra/{__version__}"
 
 
 @dataclass

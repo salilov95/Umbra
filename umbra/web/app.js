@@ -330,7 +330,7 @@
     if (sick) serverSub = 'не отвечает';
     $('rt-server-sub').textContent = serverSub;
 
-    $('rt-pc').textContent = on ? (S.settings.sysproxy ? 'системный прокси' : 'только вручную') : '';
+    $('rt-pc').textContent = on ? (S.settings.tun ? 'TUN' : S.settings.sysproxy ? 'системный прокси' : 'только вручную') : '';
     $('rt-net').textContent = on
       ? (S.exit ? cut(S.exit.ip, 18) + ' ' + S.exit.loc : 'узнаю адрес…')
       : 'твой адрес';
@@ -410,10 +410,10 @@
       ? 'Напрямую идёт только твоя локальная сеть.'
       : 'Сайты .ru, .su, .рф и адреса в России идут напрямую.';
     const sysOk = S.platform === 'win32';
-    $('sw-sys').checked = !!S.settings.sysproxy;
-    $('sw-sys').disabled = !sysOk;
+    $('sw-sys').checked = !S.settings.tun && !!S.settings.sysproxy;
+    $('sw-sys').disabled = !sysOk || S.settings.tun;
     $('sys-hint').textContent = !sysOk ? 'Работает только в Windows.'
-      : S.settings.sysproxy ? 'Браузеры и большинство программ пойдут через клиент сами.'
+      : S.settings.tun ? 'Выбран TUN. Системный прокси не используется.' : S.settings.sysproxy ? 'Браузеры и большинство программ пойдут через клиент сами.'
         : 'Выключено: работают только программы с адресом, указанным вручную.';
     $('cp-socks').textContent = 'SOCKS5 127.0.0.1:' + S.settings.socks_port;
     $('cp-http').textContent = 'HTTP 127.0.0.1:' + S.settings.http_port;
@@ -578,7 +578,7 @@
     let text = '';
     try { text = await navigator.clipboard.readText(); }
     catch (_) { toast('Браузер не дал прочитать буфер. Нажми Ctrl+V прямо в этом окне.', 'err'); return; }
-    if (!/(vless|trojan|ss|vmess):\/\/|https?:\/\//i.test(text)) { toast('В буфере обмена нет ссылки на сервер или адреса подписки.', 'err'); return; }
+    if (!/(vless|trojan|ss|vmess|socks5|https?-proxy):\/\/|https?:\/\//i.test(text)) { toast('В буфере обмена нет ссылки на сервер или адреса подписки.', 'err'); return; }
     await act(() => importText(text));
   }
 
@@ -586,7 +586,7 @@
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea') return;
     const text = (e.clipboardData || window.clipboardData).getData('text') || '';
-    if (!/(vless|trojan|ss|vmess):\/\/|https?:\/\//i.test(text)) { toast('В буфере обмена нет ссылки на сервер или адреса подписки.', 'err'); return; }
+    if (!/(vless|trojan|ss|vmess|socks5|https?-proxy):\/\/|https?:\/\//i.test(text)) { toast('В буфере обмена нет ссылки на сервер или адреса подписки.', 'err'); return; }
     e.preventDefault();
     act(() => importText(text));
   });
@@ -713,6 +713,9 @@
     $('st-tray-row').classList.toggle('hidden', !S.tray);
     $('st-reconnect').checked = s.auto_reconnect;
     $('st-failover').checked = s.failover;
+    $('st-tun').checked = s.tun;
+    $('st-direct-apps').value = s.direct_apps.join('\n');
+    $('st-proxy-apps').value = s.proxy_apps.join('\n');
     $('st-direct').value = s.direct_domains.join('\n');
     $('st-proxy').value = s.proxy_domains.join('\n');
     $('st-socks').value = s.socks_port;
@@ -740,6 +743,9 @@
         presets: [...document.querySelectorAll('#st-presets input:checked')].map((i) => i.dataset.preset),
         auto_reconnect: $('st-reconnect').checked,
         failover: $('st-failover').checked,
+        tun: $('st-tun').checked,
+        direct_apps: $('st-direct-apps').value.split('\n'),
+        proxy_apps: $('st-proxy-apps').value.split('\n'),
         direct_domains: $('st-direct').value.split('\n'),
         proxy_domains: $('st-proxy').value.split('\n'),
         socks_port: parseInt($('st-socks').value, 10),

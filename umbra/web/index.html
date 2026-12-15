@@ -144,7 +144,7 @@
 <dialog id="dlg-add">
   <form method="dialog" class="dlg">
     <h2>Добавить серверы</h2>
-    <p class="hint">Вставь ссылки <code>vless://</code>, <code>trojan://</code>, <code>ss://</code>, <code>vmess://</code> (по одной в строке) или адрес подписки <code>https://…</code>.</p>
+    <p class="hint">Вставь ссылки <code>vless://</code>, <code>trojan://</code>, <code>ss://</code>, <code>vmess://</code>, <code>socks5://</code>, <code>http-proxy://</code>, <code>https-proxy://</code> (по одной в строке) или адрес подписки <code>https://…</code>.</p>
     <textarea id="add-text" rows="7" spellcheck="false" placeholder="vless://…  или  https://адрес-подписки"></textarea>
     <pre id="add-result" class="result hidden"></pre>
     <div class="dlg-actions">
@@ -201,7 +201,7 @@
     <ol class="steps">
       <li><b>Добавь серверы.</b> Скопируй ссылку <code>vless://</code> или адрес подписки и нажми <kbd>Ctrl</kbd>+<kbd>V</kbd> прямо в окне.</li>
       <li><b>Выбери сервер.</b> «Проверить» измерит время запроса через каждый сервер. Щелчок выбирает сервер, двойной щелчок сразу подключает.</li>
-      <li><b>Нажми «Подключить».</b> В первый раз программа сама скачает ядро Xray (около 20 МБ).</li>
+      <li><b>Нажми «Подключить».</b> Если Xray отсутствует, Umbra скачает его при первом подключении.</li>
       <li><b>Посмотри на схему.</b> Под «Интернет» появится адрес, под которым тебя видят сайты. Бирюзовая линия показывает трафик через сервер, янтарная показывает трафик напрямую.</li>
     </ol>
     <p class="hint" id="help-close-note"></p>
@@ -242,6 +242,13 @@
       <fieldset><legend>Надёжность</legend>
         <label class="check"><input type="checkbox" id="st-reconnect"><span>Восстанавливать соединение, если ядро упало</span></label>
         <label class="check"><input type="checkbox" id="st-failover"><span>Переключаться на другой сервер, если текущий перестал отвечать</span></label>
+      </fieldset>
+
+      <fieldset><legend>Приложения · Windows x64</legend>
+        <label class="check"><input type="checkbox" id="st-tun"><span>Включить TUN вместо системного прокси</span></label>
+        <p class="hint">Запусти Umbra от имени администратора. Правила действуют в TUN для внешних адресов. Укажи по одному имени .exe в строке. Остальные программы используют общие маршруты.</p>
+        <label><span>Напрямую</span><textarea id="st-direct-apps" rows="2" placeholder="game.exe" spellcheck="false"></textarea></label>
+        <label><span>Всегда через сервер</span><textarea id="st-proxy-apps" rows="2" placeholder="firefox.exe" spellcheck="false"></textarea></label>
       </fieldset>
 
       <fieldset><legend>Маршруты</legend>

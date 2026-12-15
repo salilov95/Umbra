@@ -19,8 +19,10 @@ import zipfile
 from collections import deque
 from pathlib import Path
 
+from . import __version__
+
 RELEASE_BASE = "https://github.com/XTLS/Xray-core/releases/latest/download/"
-USER_AGENT = "Umbra/0.1"
+USER_AGENT = f"Umbra/{__version__}"
 # Only these files are taken out of the release archive (no path tricks).
 WANTED_FILES = ("geoip.dat", "geosite.dat", "LICENSE")
 # The first launch of a freshly downloaded xray.exe can be slow (antivirus scan).
@@ -102,7 +104,6 @@ class XrayCore:
         self.dir = home / "core"
         self.dir.mkdir(parents=True, exist_ok=True)
         self.exe = self.dir / ("xray.exe" if sys.platform == "win32" else "xray")
-        self.config_path = self.dir / "config.json"
         self.logs = logs
         self.proc: subprocess.Popen | None = None
         self.install_state = {"running": False, "pct": 0, "error": None}
@@ -241,9 +242,9 @@ class XrayCore:
     def running(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
 
-    def _test_config(self, path: Path | None = None) -> None:
+    def _test_config(self, config: dict) -> None:
         res = subprocess.run(
-            [str(self.exe), "run", "-test", "-c", str(path or self.config_path)],
+            [str(self.exe), "run", "-test", "-format", "json", "-c", "stdin:"], input=json.dumps(config),
             capture_output=True, text=True, timeout=60, cwd=self.dir, env=self._env(),
             **self._popen_kwargs(),
         )
@@ -260,19 +261,20 @@ class XrayCore:
             if not port_is_free(inbound["port"]):
                 raise CoreError(f"порт {inbound['port']} занят другой программой")
 
-        self.config_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
         t0 = time.perf_counter()
-        self._test_config()
+        self._test_config(config)
         self.logs.add("core", f"конфиг проверен за {time.perf_counter() - t0:.1f} с")
 
         self.proc = subprocess.Popen(
-            [str(self.exe), "run", "-c", str(self.config_path)],
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+            [str(self.exe), "run", "-format", "json", "-c", "stdin:"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.PIPE,
             cwd=self.dir, env=self._env(), text=True, encoding="utf-8", errors="replace",
             bufsize=1, **self._popen_kwargs(),
         )
         threading.Thread(target=self._pump, args=(self.proc,), daemon=True).start()
 
+        with self.proc.stdin:
+            self.proc.stdin.write(json.dumps(config))
         t1 = time.perf_counter()
         deadline = time.time() + START_TIMEOUT
         while time.time() < deadline:
@@ -289,10 +291,8 @@ class XrayCore:
 
     def config_ok(self, config: dict) -> bool:
         """Would Xray accept this config? (used to find the one broken server in a batch)"""
-        path = self.dir / "probe-check.json"
-        path.write_text(json.dumps(config), encoding="utf-8")
         try:
-            self._test_config(path)
+            self._test_config(config)
         except (CoreError, OSError, subprocess.SubprocessError):
             return False
         return True
@@ -301,14 +301,14 @@ class XrayCore:
         """Start a second, short-lived Xray next to the main one. Caller must stop it."""
         if not self.installed():
             raise CoreError("ядро Xray не установлено")
-        path = self.dir / "probe.json"
-        path.write_text(json.dumps(config), encoding="utf-8")
-        self._test_config(path)
+        self._test_config(config)
         proc = subprocess.Popen(
-            [str(self.exe), "run", "-c", str(path)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+            [str(self.exe), "run", "-format", "json", "-c", "stdin:"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.PIPE,
             cwd=self.dir, env=self._env(), **self._popen_kwargs(),
         )
+        with proc.stdin:
+            proc.stdin.write(json.dumps(config).encode())
         deadline = time.time() + START_TIMEOUT
         while time.time() < deadline:
             if proc.poll() is not None:

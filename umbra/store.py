@@ -21,6 +21,9 @@ DEFAULT_STATE: dict = {
     "subscriptions": [],    # [{"id", "url", "name", "updated_at", "info"}]
     "selected": None,
     "mode": "bypass_ru",
+    "tun": False,
+    "direct_apps": [],
+    "proxy_apps": [],
     "sysproxy": True,
     "socks_port": 10808,
     "http_port": 10809,
@@ -138,14 +141,25 @@ class Store:
                 pass
             return
         if isinstance(loaded, dict):
+            protected = loaded.pop("dpapi", None)
+            if protected is not None:
+                from .vault import decrypt
+                loaded.update(decrypt(protected))
             for key in DEFAULT_STATE:
                 if key in loaded:
                     self.data[key] = loaded[key]
             self.data = migrate(self.data, int(loaded.get("state_version") or 1))
             self.data["state_version"] = DEFAULT_STATE["state_version"]
 
+            if protected is None and sys.platform == "win32" and (self.data["servers"] or self.data["subscriptions"]):
+                self.save()
+
     def save(self) -> None:
         with self.lock:
             tmp = self.path.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
+            payload = self.data.copy()
+            if sys.platform == "win32":
+                from .vault import encrypt
+                payload["dpapi"] = encrypt({k: payload.pop(k) for k in ("servers", "subscriptions")})
+            tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
             os.replace(tmp, self.path)

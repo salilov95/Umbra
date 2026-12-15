@@ -54,6 +54,15 @@ def launch_window(url: str, home: Path) -> subprocess.Popen | None:
     lives exactly as long as our window: when it exits we know the user
     closed the window and can shut down cleanly.
     """
+    if sys.platform == "win32":
+        cmd = [sys.executable]
+        if not getattr(sys, "frozen", False):
+            cmd.extend(["-m", "umbra"])
+        return subprocess.Popen(cmd + ["--webview", url], creationflags=subprocess.CREATE_NO_WINDOW)
+    return launch_browser(url, home)
+
+
+def launch_browser(url, home):
     browser = find_browser()
     if not browser:
         return None
@@ -100,7 +109,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tray", action="store_true", help="запуститься свёрнутым в трей (для автозапуска)")
     ap.add_argument("--port", type=int, default=0, help="фиксированный порт UI (для отладки)")
     ap.add_argument("--verbose", action="store_true")
+    from . import __version__
+    ap.add_argument("--version", action="store_true")
+    ap.add_argument("--webview", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
+    if args.version:
+        say(__version__)
+        return 0
+    if args.webview:
+        import re
+        if not re.fullmatch(r"http://127\.0\.0\.1:\d+/\?t=[\w-]+", args.webview):
+            return 2
+        try:
+            import webview
+            webview.create_window(WINDOW_TITLE, args.webview, width=1180, height=800,
+                                  min_size=(740, 540), text_select=True)
+            webview.start(gui="edgechromium", private_mode=True)
+            return 0
+        except Exception:
+            return 3
 
     home = home_dir()
     setup_logging(home, args.verbose)
@@ -227,7 +254,13 @@ def main(argv: list[str] | None = None) -> int:
         proc = window["proc"]
         if proc is not None and proc.poll() is not None:
             window["proc"] = None
-            if time.time() - window["started"] <= 5:
+            if "--webview" in proc.args and proc.returncode:
+                window["proc"] = launch_browser(server.url, home)
+                window["started"] = time.time()
+                if window["proc"] is None:
+                    webbrowser.open(server.url)
+                    window["detached"] = True
+            elif "--webview" not in proc.args and time.time() - window["started"] <= 5:
                 window["detached"] = True      # the launcher handed the window to another process
             elif ctrl.tray_active and ctrl.data["close_to_tray"]:
                 if not hinted and tray:        # the window was closed: stay in the tray, say so once

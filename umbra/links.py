@@ -14,7 +14,7 @@ import uuid as _uuid
 from dataclasses import dataclass, field
 from urllib.parse import parse_qs, unquote, urlsplit
 
-SCHEMES = ("vless", "trojan", "ss", "vmess")
+SCHEMES = ("vless", "trojan", "ss", "vmess", "socks5", "http-proxy", "https-proxy")
 SUPPORTED_NETWORKS = ("tcp", "ws", "grpc", "xhttp", "httpupgrade")
 # Names that some panels / clients use for the same transport.
 NETWORK_ALIASES = {"raw": "tcp", "splithttp": "xhttp"}
@@ -257,7 +257,20 @@ def parse_vmess(link: str) -> ProxyLink:
     )
 
 
-_PARSERS = {"vless": parse_vless, "trojan": parse_trojan, "ss": parse_ss, "vmess": parse_vmess}
+def parse_proxy(link: str) -> ProxyLink:
+    parts = urlsplit(link.strip())
+    host, port = _endpoint(parts)
+    if parts.path not in ("", "/") or parts.query:
+        raise ValueError("Укажите только адрес, порт и данные авторизации прокси")
+    return ProxyLink(protocol="socks" if parts.scheme == "socks5" else "http",
+                     host=host, port=port, uuid=unquote(parts.username or ""),
+                     password=unquote(parts.password or ""),
+                     security="tls" if parts.scheme == "https-proxy" else "none",
+                     name=unquote(parts.fragment).strip() or f"{host}:{port}")
+
+
+_PARSERS = {"socks5": parse_proxy, "http-proxy": parse_proxy, "https-proxy": parse_proxy,
+            "vless": parse_vless, "trojan": parse_trojan, "ss": parse_ss, "vmess": parse_vmess}
 
 
 def is_supported(link: str) -> bool:
@@ -269,5 +282,5 @@ def parse_link(link: str) -> ProxyLink:
     scheme = link.strip().lower().split("://", 1)[0]
     parser = _PARSERS.get(scheme)
     if parser is None or "://" not in link:
-        raise ValueError("ссылка должна начинаться с vless://, trojan://, ss:// или vmess://")
+        raise ValueError("ссылка должна начинаться с vless://, trojan://, ss://, vmess://, socks5://, http-proxy:// или https-proxy://")
     return parser(link)

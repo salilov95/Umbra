@@ -27,27 +27,17 @@ if not exist ".build-venv\Scripts\python.exe" %PY% -m venv .build-venv
 if not exist ".build-venv\Scripts\python.exe" goto :fail
 
 echo [2/4] Installing PyInstaller...
-".build-venv\Scripts\python.exe" -m pip install --quiet --upgrade pip pyinstaller
+".build-venv\Scripts\python.exe" -m pip install --quiet --upgrade pip pyinstaller pywebview==6.2.1
 if errorlevel 1 goto :fail
 
+".build-venv\Scripts\python.exe" prepare_build.py
+if errorlevel 1 goto :fail
 echo [3/4] Building Umbra.exe...
-".build-venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --log-level WARN --onefile --windowed --name Umbra --icon "assets\icon.ico" --add-data "umbra\web;umbra\web" launcher.py
+".build-venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --log-level WARN --version-file build/version.txt --onefile --windowed --name Umbra --icon "assets\icon.ico" --add-data "umbra\web;umbra\web" launcher.py
 if errorlevel 1 goto :fail
 if not exist "dist\Umbra.exe" goto :fail
 
-echo [4/4] Adding the Xray core for offline use...
-set "CORE=%APPDATA%\Umbra\core"
-rem before the rename the core lived in the old folder
-if not exist "%CORE%\xray.exe" set "CORE=%APPDATA%\VlessClient\core"
-if not exist "%CORE%\xray.exe" goto :nocore
-if not exist "dist\core" mkdir "dist\core"
-copy /y "%CORE%\xray.exe" "dist\core" >nul
-copy /y "%CORE%\geoip.dat" "dist\core" >nul
-copy /y "%CORE%\geosite.dat" "dist\core" >nul
-echo       core copied to dist\core
-goto :done
-:nocore
-echo       core not found on this PC: the exe will download it on the first connect
+echo [4/4] Verified Xray and sing-box in dist
 :done
 echo.
 echo DONE. Take the whole "dist" folder to another computer and run Umbra.exe

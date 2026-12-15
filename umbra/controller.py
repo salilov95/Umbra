@@ -18,6 +18,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 
 from . import UPDATE_REPO, __version__, autostart
+from .tun import Tunnel, attach_inbound
 from . import sysproxy as winproxy
 from .core import CoreError, LogBuffer, XrayCore, free_port
 from .links import ProxyLink, is_supported, parse_link
@@ -54,9 +55,9 @@ FAILOVER_COOLDOWN = 60
 SUB_MAX_AGE = 12 * 3600
 HISTORY = 60                # seconds of speed history kept for the chart
 
-BOOL_SETTINGS = ("sysproxy", "show_connections", "auto_connect", "auto_reconnect",
+BOOL_SETTINGS = ("tun", "sysproxy", "show_connections", "auto_connect", "auto_reconnect",
                  "failover", "sub_auto_update", "close_to_tray", "notifications")
-RESTART_KEYS = ("socks_port", "http_port", "loglevel", "direct_domains", "proxy_domains",
+RESTART_KEYS = ("tun", "direct_apps", "proxy_apps", "socks_port", "http_port", "loglevel", "direct_domains", "proxy_domains",
                 "show_connections", "presets")
 
 
@@ -198,6 +199,7 @@ class Controller:
         self.home = home
         self.store = Store(home)
         self.logs = LogBuffer()
+        self.tunnel = Tunnel()
         self.core = XrayCore(home, self.logs)
         self.lock = threading.RLock()
         self.connected = False
@@ -313,6 +315,7 @@ class Controller:
                     "socks_port": d["socks_port"],
                     "http_port": d["http_port"],
                     "loglevel": d["loglevel"],
+                    "direct_apps": d["direct_apps"], "proxy_apps": d["proxy_apps"],
                     "direct_domains": d["direct_domains"],
                     "proxy_domains": d["proxy_domains"],
                     "presets": d["presets"],
@@ -385,7 +388,7 @@ class Controller:
             except ValueError as exc:
                 skipped.append(f"{line[:30]}…: {exc}")
         if not parsed:
-            raise ApiError("в подписке нет ни одной пригодной ссылки (vless, trojan, ss, vmess)")
+            raise ApiError("в подписке нет ни одной пригодной ссылки (vless, trojan, ss, vmess, socks5, http-proxy, https-proxy)")
 
         with self.lock:
             d = self.data
@@ -530,7 +533,7 @@ class Controller:
 
     def set_settings(self, **changes) -> dict:
         allowed = set(BOOL_SETTINGS) | {"socks_port", "http_port", "loglevel", "theme", "accent", "presets",
-                                        "direct_domains", "proxy_domains", "autostart"}
+                                        "direct_domains", "proxy_domains", "autostart", "direct_apps", "proxy_apps"}
         unknown = set(changes) - allowed
         if unknown:
             raise ApiError(f"неизвестная настройка: {', '.join(sorted(unknown))}")
@@ -558,6 +561,14 @@ class Controller:
             for key in ("direct_domains", "proxy_domains"):
                 if key in changes:
                     new[key] = clean_list(changes[key])
+            for key in ("direct_apps", "proxy_apps"):
+                if key in changes:
+                    apps = clean_list(changes[key])
+                    if any(not n.lower().endswith(".exe") or any(c in n for c in '/\\:*?"<>|') for n in apps):
+                        raise ApiError("Укажите имена программ без пути, например firefox.exe")
+                    new[key] = apps
+            if set(map(str.lower, new["direct_apps"])) & set(map(str.lower, new["proxy_apps"])):
+                raise ApiError("Программа не может быть в обоих списках")
             if "presets" in changes:
                 chosen = clean_list(changes["presets"])
                 if any(name not in PRESETS for name in chosen):
@@ -569,6 +580,8 @@ class Controller:
                         raise ApiError(f"неизвестное значение {key}")
                     new[key] = changes[key]
 
+            if self.connecting and any(new[k] != d[k] for k in (*RESTART_KEYS, "sysproxy")):
+                raise ApiError("Дождитесь окончания подключения")
             if "autostart" in changes:
                 try:
                     autostart.set_enabled(bool(changes["autostart"]))
@@ -583,7 +596,7 @@ class Controller:
             if self.connected:
                 if restart:
                     self._reconnect()
-                elif sys_toggled:
+                elif sys_toggled and not d["tun"]:
                     if d["sysproxy"]:
                         self._proxy_on()
                     else:
@@ -632,9 +645,10 @@ class Controller:
             server = self._find(sid)
             v = self._parse(server["link"])
             self.connecting = True
+            generation = self._gen
             self._cancel_reconnect = False
         try:
-            d = self.data
+            d = self.data.copy()
             if not self.core.installed():
                 self.say("ядро Xray не установлено, скачиваю автоматически")
                 try:
@@ -649,17 +663,24 @@ class Controller:
                 presets=d["presets"])
             title = split_flag(server["name"])[1]
             self.say(f"подключаюсь: {title} ({v.host}:{v.port}, {v.protocol}, {v.security}/{v.network})")
-            try:
-                self.core.start(config, wait_port=d["http_port"])
-            except CoreError as exc:
-                raise ApiError(str(exc)) from exc
-            try:
-                if d["sysproxy"]:
-                    self._proxy_on()
-            except Exception as exc:  # noqa: BLE001
-                self.core.stop()
-                raise ApiError(f"не удалось включить системный прокси: {exc}") from exc
             with self.lock:
+                if generation != self._gen or self._cancel_reconnect or self.quit_event.is_set():
+                    raise ApiError("Подключение отменено")
+                try:
+                    if d["tun"]:
+                        forced_port = free_port()
+                        attach_inbound(config, forced_port)
+                    self.core.start(config, wait_port=d["http_port"])
+                except CoreError as exc:
+                    raise ApiError(str(exc)) from exc
+                try:
+                    if d["tun"]:
+                        self.tunnel.start(d, forced_port)
+                    elif d["sysproxy"]:
+                        self._proxy_on()
+                except Exception as exc:  # noqa: BLE001
+                    self.core.stop()
+                    raise ApiError(f"не удалось включить маршрутизацию: {exc}") from exc
                 self._gen += 1
                 self.traffic.reset()
                 self.health = {"ms": None, "fails": 0, "checked_at": None}
@@ -683,6 +704,7 @@ class Controller:
         """Proxy back, core down. Returns True if something was running."""
         with self.lock:
             was = self.connected or self.core.running()
+            self.tunnel.stop()
             # Proxy first: otherwise browsers hang on a dead local port.
             try:
                 self._proxy_off()
@@ -714,7 +736,7 @@ class Controller:
             try:
                 died = False
                 with self.lock:
-                    if self.connected and not self.core.running():
+                    if self.connected and (not self.core.running() or (self.data["tun"] and not self.tunnel.running())):
                         self._stop_session()
                         died = True
                 if died:

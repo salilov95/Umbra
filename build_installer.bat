@@ -9,6 +9,7 @@ if not exist "dist\Umbra.exe" (
 set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
 if not exist "%ISCC%" set "ISCC=%ProgramFiles%\Inno Setup 6\ISCC.exe"
 if not exist "%ISCC%" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
+if not exist "%ISCC%" set "ISCC=build\Inno\ISCC.exe"
 if not exist "%ISCC%" (
   echo Inno Setup 6 not found. Install it from https://jrsoftware.org/isdl.php and run this file again.
   goto :fail

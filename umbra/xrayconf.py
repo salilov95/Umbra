@@ -170,6 +170,11 @@ def _outbound(v: ProxyLink, tag: str = "proxy") -> dict:
     elif v.protocol == "vmess":
         settings = {"vnext": [{"address": v.host, "port": v.port,
                                "users": [{"id": v.uuid, "security": v.method or "auto"}]}]}
+    elif v.protocol in ("http", "socks"):
+        server = {"address": v.host, "port": v.port}
+        if v.uuid or v.password:
+            server["users"] = [{"user": v.uuid, "pass": v.password}]
+        settings = {"servers": [server]}
     elif v.protocol == "trojan":
         server: dict = {"address": v.host, "port": v.port, "password": v.password}
         if v.flow:
