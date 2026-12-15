@@ -25,6 +25,40 @@ class ControllerTests(unittest.TestCase):
     def tearDown(self):
         self.c.quit_event.set()
 
+    def test_visibility_persists_after_refresh_and_restart(self):
+        from unittest.mock import patch
+        from umbra.subs import SubResult
+        self.c.add_links(L1)
+        selected = self.c.state()["selected"]
+        with patch("umbra.controller.fetch_subscription", return_value=SubResult([L2])):
+            self.c.add_sub("https://example.net/sub")
+            state = self.c.state()
+            sub = state["subs"][0]["id"]
+            server = state["servers"][1]["id"]
+            for kind, key, field in [("manual", "", "collapsed"), ("sub", sub, "hidden"),
+                                     ("sub", sub, "collapsed"), ("server", server, "hidden")]:
+                self.c.call("set_visibility", dict(kind=kind, id=key, field=field, value=True))
+            self.c.refresh_subs(sub)
+        other = Controller(self.home)
+        try:
+            state = other.state()
+            self.assertTrue(state["manual_collapsed"])
+            self.assertTrue(state["subs"][0]["collapsed"])
+            self.assertTrue(state["subs"][0]["hidden"])
+            self.assertTrue(state["servers"][1]["hidden"])
+            self.assertEqual(selected, state["selected"])
+            other.set_visibility("sub", sub, "hidden", False)
+            self.assertFalse(other.state()["subs"][0]["hidden"])
+            self.assertTrue(other.state()["servers"][1]["hidden"])
+        finally:
+            other.quit_event.set()
+
+    def test_visibility_validation(self):
+        for args in [("server", "missing", "hidden", True), ("sub", "missing", "hidden", False),
+                     ("manual", "", "collapsed", 1), ("manual", "", "selected", True)]:
+            with self.assertRaises(ApiError):
+                self.c.set_visibility(*args)
+
     def test_add_dedupe_select_delete(self):
         r = self.c.add_links(f"{L1}\n{L2}\n{L1}\nnonsense\nvless://bad")
         self.assertEqual(r["added"], 2)

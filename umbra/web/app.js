@@ -123,11 +123,31 @@
     return parts;
   }
 
+  let revealHidden = false;
+  $('show-hidden').addEventListener('click', () => {
+    revealHidden = !revealHidden;
+    renderServers();
+  });
+
+  function changeVisibility(kind, id, field, value, focusKey) {
+    act(async () => {
+      await api('set_visibility', {kind, id, field, value});
+      await refreshNow();
+      if (field === 'hidden') {
+        toast(value ? 'Скрыто из списка. Это не меняет подключение и автовыбор.' : 'Снова в списке');
+      }
+      const target = [...document.querySelectorAll('.group-toggle')].find(b => b.dataset.key === focusKey);
+      (target || $('show-hidden')).focus({preventScroll: true});
+    });
+  }
+
   function serverRow(s) {
     const selected = s.id === S.selected;
     const live = selected && S.connected;
     const row = el('div', 'row' + (selected ? ' sel' : '') + (live ? ' live' : ''));
     row.tabIndex = 0;
+    row.classList.toggle('muted-row', s.hidden);
+    if (s.hidden) row.title = 'Скрытый сервер';
     row.addEventListener('click', () => { if (!selected) act(() => api('select', { id: s.id }).then(refreshNow)); });
     row.addEventListener('dblclick', () => connectTo(s.id));
     row.addEventListener('keydown', (e) => {
@@ -162,6 +182,7 @@
       setTimeout(() => { input.focus(); input.select(); }, 0);
     } else {
       const name = el('div', 'r-name', s.name);
+      if (s.hidden) name.append(el('span', 'badge', 'скрыт'));
       if (live) name.append(el('span', 'badge', 'подключён'));
       main.append(name);
     }
@@ -198,6 +219,8 @@
       const r = await api('get_link', { id: s.id });
       await copyText(r.link, 'Ссылка скопирована. В ней ключ доступа, не публикуй её.');
     }));
+    add(s.hidden ? 'Вернуть' : 'Скрыть', 'Изменить видимость в списке', '', () =>
+      changeVisibility('server', s.id, 'hidden', !s.hidden, s.sub || 'manual'));
     const armed = armedId === s.id;
     add(armed ? 'Точно удалить?' : 'Удалить', 'Убрать сервер из списка', armed ? 'danger armed' : 'danger', () => {
       if (!armed) {
@@ -233,16 +256,22 @@
     if (renamingId !== null && listSig !== '') return;      // do not rebuild under the user's cursor
     const query = $('search').value.trim().toLowerCase();
     const sort = $('sort').value;
-    const sig = JSON.stringify([S.servers, S.subs, S.selected, S.connected, query, sort, armedId, renamingId]);
+    const hidden = S.servers.filter(s => s.hidden).length + S.subs.filter(sub => sub.hidden).length;
+    if (!hidden) revealHidden = false;
+    const sig = JSON.stringify([revealHidden, S.manual_collapsed, S.servers, S.subs, S.selected, S.connected, query, sort, armedId, renamingId]);
     if (sig === listSig) return;
     listSig = sig;
 
     $('count').textContent = S.servers.length;
+    const toggle = $('show-hidden');
+    toggle.classList.toggle('hidden', !hidden);
+    toggle.setAttribute('aria-pressed', revealHidden);
+    toggle.textContent = revealHidden ? 'Спрятать скрытые' : 'Скрытые · ' + hidden;
+    toggle.title = 'Показать или убрать скрытые подписки и серверы';
     const list = $('list');
     const keepScroll = list.scrollTop;
     list.replaceChildren();
-    $('empty').classList.toggle('hidden', S.servers.length > 0);
-    list.classList.toggle('hidden', S.servers.length === 0);
+
 
     const match = (s) => !query || (s.name + ' ' + (s.host || '') + ' ' + s.country).toLowerCase().includes(query);
     const order = (arr) => {
@@ -254,17 +283,34 @@
     };
 
     let shown = 0;
+    const empty = !S.servers.length && !S.subs.length;
+    $('empty').classList.toggle('hidden', !empty);
+    list.classList.toggle('hidden', empty);
     const groups = S.subs.map((sub) => ({ sub, servers: S.servers.filter((s) => s.sub === sub.id) }));
     const manual = S.servers.filter((s) => !s.sub || !S.subs.some((x) => x.id === s.sub));
     if (manual.length) groups.push({ sub: null, servers: manual });
 
     for (const g of groups) {
-      const visible = order(g.servers.filter(match));
+      if (g.sub?.hidden && !revealHidden) continue;
+      const visible = order(g.servers.filter(s => (revealHidden || !s.hidden) && match(s)));
       if (!visible.length && query) continue;
       const head = el('div', 'group-h');
+      const key = g.sub?.id || 'manual';
+      const collapsed = g.sub ? g.sub.collapsed : S.manual_collapsed;
+      const folded = collapsed && !query && !revealHidden;
+      const group = el('button', 'group-toggle', g.sub ? g.sub.name : 'Добавлены вручную');
+      group.dataset.key = key;
+      group.setAttribute('aria-expanded', !folded);
+      group.disabled = !!query || revealHidden;
+      group.title = group.disabled ? 'При поиске и показе скрытых все группы раскрыты' :
+        folded ? 'Развернуть группу' : 'Свернуть группу';
+      group.addEventListener('click', () => changeVisibility(g.sub ? 'sub' : 'manual',
+        g.sub?.id || '', 'collapsed', !folded, key));
+      head.append(group, el('span', 'g-meta', visible.length + ' серв.'));
+      if (folded && S.connected && g.servers.some(s => s.id === S.selected))
+        head.append(el('span', 'active-group', 'подключено'));
       if (g.sub) {
-        head.append(el('span', 'g-name', g.sub.name));
-        head.append(el('span', 'g-meta', g.servers.length + ' серв.'));
+        if (g.sub.hidden) head.append(el('span', 'g-meta', 'скрыта'));
         head.append(...subMeta(g.sub));
         head.append(el('span', 'spacer'));
         const upd = el('button', 'linkbtn', 'Обновить');
@@ -288,15 +334,17 @@
           armedId = null;
           act(() => api('delete_sub', { id: g.sub.id }).then(refreshNow));
         });
-        head.append(upd, del);
-      } else if (S.subs.length) {
-        head.append(el('span', 'g-name', 'Добавлены вручную'));
-        head.append(el('span', 'g-meta', g.servers.length + ' серв.'));
+        const hide = el('button', 'linkbtn', g.sub.hidden ? 'Вернуть' : 'Скрыть');
+        hide.addEventListener('click', () => changeVisibility('sub', key, 'hidden', !g.sub.hidden, key));
+        head.append(upd, hide, del);
       }
-      if (head.childElementCount) list.append(head);
+      list.append(head);
+      if (folded) continue;
       for (const s of visible) { list.append(serverRow(s)); shown += 1; }
     }
-    $('nomatch').classList.toggle('hidden', !(S.servers.length > 0 && shown === 0));
+    $('nomatch').classList.toggle('hidden', !query || shown > 0);
+    if (!empty && !query && !shown && !list.children.length)
+      list.append(el('p', 'empty', 'Все подписки скрыты. Нажми «Скрытые», чтобы вернуть их.'));
     list.scrollTop = keepScroll;
   }
 

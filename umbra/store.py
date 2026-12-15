@@ -19,6 +19,7 @@ from pathlib import Path
 DEFAULT_STATE: dict = {
     "servers": [],          # [{"id", "name", "link", "sub": <subscription id> | None}]
     "subscriptions": [],    # [{"id", "url", "name", "updated_at", "info"}]
+    "manual_collapsed": False,
     "selected": None,
     "mode": "bypass_ru",
     "tun": False,

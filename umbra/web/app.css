@@ -477,3 +477,12 @@ dialog::backdrop { background:#060b1599; backdrop-filter:blur(4px) }
   .top-actions .icon {display:none}
   .settings {min-height:0}
 }
+.group-toggle {display:inline-flex; align-items:center; gap:9px; font-weight:600; color:var(--paper); border:0; background:none; padding:4px; max-width:100%; overflow-wrap:anywhere; text-align:left}
+.group-toggle::before {content:""; width:7px; height:7px; flex:none; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); margin:-3px 2px 0 0}
+.group-toggle[aria-expanded=false]::before {transform:rotate(-45deg); margin-top:0}
+.group-toggle:hover:enabled,.active-group,#show-hidden[aria-pressed=true] {color:var(--tunnel)}
+.group-toggle:disabled {opacity:1}
+#show-hidden {font-size:13px; height:38px}
+.muted-row .r-name {color:var(--fog)}
+.group-h:has([aria-expanded=false]) {padding-block:14px; border-bottom:1px solid var(--ridge)}
+@container (max-width:500px) { .toolbar:has(#show-hidden:not(.hidden)) .search {flex-basis:100%} .toolbar .icon {top:25px} }

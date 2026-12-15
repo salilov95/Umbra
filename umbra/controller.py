@@ -267,7 +267,7 @@ class Controller:
 
     def _public_server(self, s: dict) -> dict:
         country, title = split_flag(s["name"])
-        item = {"id": s["id"], "name": title, "country": country, "sub": s.get("sub"),
+        item = {"hidden": bool(s.get("hidden")), "id": s["id"], "name": title, "country": country, "sub": s.get("sub"),
                 "ping": self.pings.get(s["id"]), "delay": self.delays.get(s["id"]), "error": None}
         try:
             item.update(parse_link(s["link"]).public_info())
@@ -278,6 +278,8 @@ class Controller:
     def _public_sub(self, sub: dict) -> dict:
         # The URL itself holds an access token, so only the host goes to the UI.
         return {
+            "hidden": bool(sub.get("hidden")),
+            "collapsed": bool(sub.get("collapsed")),
             "id": sub["id"],
             "name": sub.get("name") or urlsplit(sub["url"]).hostname or "подписка",
             "host": urlsplit(sub["url"]).hostname or "",
@@ -294,6 +296,7 @@ class Controller:
                 "version": __version__,
                 "platform": sys.platform,
                 "servers": [self._public_server(s) for s in d["servers"]],
+                "manual_collapsed": d["manual_collapsed"],
                 "subs": [self._public_sub(s) for s in d["subscriptions"]],
                 "selected": d["selected"],
                 "mode": d["mode"],
@@ -409,6 +412,7 @@ class Controller:
                     "id": prev["id"] if prev else new_id(),
                     # a name the user typed survives a refresh
                     "name": prev["name"] if prev and prev.get("renamed") else v.name,
+                    "hidden": bool(prev and prev.get("hidden")),
                     "renamed": bool(prev and prev.get("renamed")),
                     "link": link, "sub": sub["id"],
                 })
@@ -437,6 +441,23 @@ class Controller:
                 if id:
                     raise
         return {"added": total, "skipped": skipped}
+
+    def set_visibility(self, kind: str, id: str, field: str, value: bool) -> dict:
+        """List presentation only. Selection, routing and availability are unchanged."""
+        if type(value) is not bool or not isinstance(id, str):
+            raise ApiError("Неверное значение видимости")
+        with self.lock:
+            if kind == "server" and field == "hidden":
+                item = self._find(id)
+            elif kind == "sub" and field in ("hidden", "collapsed"):
+                item = self._find_sub(id)
+            elif kind == "manual" and not id and field == "collapsed":
+                item, field = self.data, "manual_collapsed"
+            else:
+                raise ApiError("Неизвестный параметр отображения")
+            item[field] = value
+            self.store.save()
+        return {}
 
     def delete_sub(self, id: str) -> dict:  # noqa: A002
         with self.lock:
@@ -1184,6 +1205,7 @@ class Controller:
             "poll": self.poll, "add_links": self.add_links, "add_sub": self.add_sub,
             "refresh_subs": self.refresh_subs, "delete_sub": self.delete_sub,
             "delete": self.delete, "rename": self.rename, "get_link": self.get_link,
+            "set_visibility": self.set_visibility,
             "select": self.select, "select_best": self.select_best,
             "set_mode": self.set_mode, "set_settings": self.set_settings,
             "connect": self.connect, "disconnect": self.disconnect, "ping": self.ping,
